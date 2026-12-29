@@ -414,7 +414,15 @@ export function Timeline({ onShowShortcuts, ref }: { onShowShortcuts: () => void
           <Icon name="help" />
         </button>
       </div>
-      <div className="timeline-scroll" ref={scrollRef} tabIndex={-1} data-testid="timeline-scroll">
+      <div
+        className="timeline-scroll"
+        ref={scrollRef}
+        tabIndex={-1}
+        data-testid="timeline-scroll"
+        onScroll={({ currentTarget }) => {
+          currentTarget.style.setProperty('--timeline-scroll-left', `${currentTarget.scrollLeft}px`)
+        }}
+      >
         <div
           className="timeline-inner"
           ref={innerRef}
@@ -600,7 +608,7 @@ export function Timeline({ onShowShortcuts, ref }: { onShowShortcuts: () => void
                       className={`clip ${isSelected ? 'selected' : ''}`}
                       data-testid={`clip-${clip.kind}`}
                       style={{
-                        left: clip.start * pxPerSecond,
+                        ['--clip-start' as string]: `${clip.start * pxPerSecond}px`,
                         width: clipWidthPx,
                         background: clipColor(clip),
                         color: clip.labelColor ? labelTextColor(clip.labelColor) : undefined,
