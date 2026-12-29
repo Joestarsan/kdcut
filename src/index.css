@@ -979,7 +979,8 @@ input[type="range"]::-moz-range-thumb {
   align-items: center;
   height: 44px;
   padding: 0 14px;
-  overflow: hidden;
+  /* Let sticky labels use the timeline scrollport while clipping fades and handles. */
+  overflow: clip;
   border: 0;
   border-radius: 5px;
   color: #fff;
@@ -1005,7 +1006,8 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .clip-label {
-  position: relative;
+  position: sticky;
+  left: calc(var(--track-label-width, 148px) + 8px);
   z-index: 1;
   overflow: hidden;
   text-overflow: ellipsis;
