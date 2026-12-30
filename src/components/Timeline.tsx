@@ -110,11 +110,17 @@ export function Timeline({ onShowShortcuts, ref }: { onShowShortcuts: () => void
 
   const minimumZoom = Math.min(20, 200 / totalDuration, pxPerSecond)
   const pendingScroll = useRef<number | null>(null)
+  const zoomMode = useRef<'initial' | 'fit' | 'manual'>('initial')
+  const setManualZoom = useCallback((value: number, minimum: number) => {
+    zoomMode.current = 'manual'
+    setPxPerSecond(value, minimum)
+  }, [setPxPerSecond])
   const zoomBy = useCallback((steps: number, clientX?: number) => {
     const el = scrollRef.current
     if (!el) return
     const { pxPerSecond: zoom, playhead } = useProjectStore.getState()
     const next = clamp(zoom * 1.25 ** steps, minimumZoom, 240)
+    zoomMode.current = 'manual'
     if (next === zoom) return
 
     // Sticky labels and empty space past the project have no time under the pointer.
@@ -205,7 +211,8 @@ export function Timeline({ onShowShortcuts, ref }: { onShowShortcuts: () => void
   const lastTick = ticks[ticks.length - 1]
   const laneWidth = Math.max(totalDuration * pxPerSecond + 240, lastTick * pxPerSecond + 40, 800)
 
-  const fitToScreen = () => {
+  const fitToScreen = useCallback(() => {
+    zoomMode.current = 'fit'
     const containerWidth = scrollRef.current?.clientWidth ?? 800
     const available = Math.max(200, containerWidth - labelWidth - 32)
     if (innerRef.current) innerRef.current.style.minWidth = ''
@@ -213,28 +220,20 @@ export function Timeline({ onShowShortcuts, ref }: { onShowShortcuts: () => void
     if (scrollRef.current) {
       scrollRef.current.scrollLeft = 0
     }
-  }
+  }, [labelWidth, minimumZoom, setPxPerSecond, totalDuration])
 
-  const fittedPhoneRef = useRef(false)
   const hasClips = clips.length > 0
   useEffect(() => {
-    if (layoutMode !== 'phone') {
-      fittedPhoneRef.current = false
-      return
+    // The initial phone layout fits automatically. Thereafter only an adaptive
+    // fit (including the Fit button) tracks viewport changes; explicit zoom wins.
+    const refit = () => {
+      if (!hasClips || zoomMode.current === 'manual') return
+      if (zoomMode.current === 'fit' || layoutMode === 'phone') fitToScreen()
     }
-    if (!hasClips) {
-      fittedPhoneRef.current = false
-      return
-    }
-    if (fittedPhoneRef.current) return
-    const containerWidth = scrollRef.current?.clientWidth ?? 800
-    const available = Math.max(200, containerWidth - labelWidth - 32)
-    setPxPerSecond(available / totalDuration, minimumZoom)
-    if (scrollRef.current) {
-      scrollRef.current.scrollLeft = 0
-    }
-    fittedPhoneRef.current = true
-  }, [hasClips, labelWidth, layoutMode, minimumZoom, setPxPerSecond, totalDuration])
+    refit()
+    window.addEventListener('resize', refit)
+    return () => window.removeEventListener('resize', refit)
+  }, [fitToScreen, hasClips, layoutMode])
 
   useEffect(() => {
     const el = scrollRef.current
@@ -261,7 +260,7 @@ export function Timeline({ onShowShortcuts, ref }: { onShowShortcuts: () => void
       )
       const currentZoom = useProjectStore.getState().pxPerSecond
       const minZoom = Math.min(20, 200 / duration, currentZoom)
-      setPxPerSecond(pinchZoom(pinch.distance, touchDistance(event.touches), pinch.zoom, minZoom, 240), minZoom)
+      setManualZoom(pinchZoom(pinch.distance, touchDistance(event.touches), pinch.zoom, minZoom, 240), minZoom)
     }
 
     const onTouchEnd = (event: TouchEvent) => {
@@ -278,7 +277,7 @@ export function Timeline({ onShowShortcuts, ref }: { onShowShortcuts: () => void
       el.removeEventListener('touchend', onTouchEnd)
       el.removeEventListener('touchcancel', onTouchEnd)
     }
-  }, [setPxPerSecond])
+  }, [setManualZoom])
 
   const timeFromEvent = (event: ReactPointerEvent | PointerEvent, lane: HTMLElement) => {
     const rect = lane.getBoundingClientRect()
@@ -364,7 +363,7 @@ export function Timeline({ onShowShortcuts, ref }: { onShowShortcuts: () => void
           className="btn btn-quiet btn-icon zoom-step"
           disabled={pxPerSecond <= minimumZoom}
           data-testid="zoom-out"
-          onClick={() => setPxPerSecond(pxPerSecond / 1.25, minimumZoom)}
+          onClick={() => setManualZoom(pxPerSecond / 1.25, minimumZoom)}
           aria-label="Zoom timeline out"
           title="Zoom out"
         >
@@ -378,7 +377,7 @@ export function Timeline({ onShowShortcuts, ref }: { onShowShortcuts: () => void
           max={240}
           step="any"
           value={pxPerSecond}
-          onChange={(event) => setPxPerSecond(Number(event.target.value), minimumZoom)}
+          onChange={(event) => setManualZoom(Number(event.target.value), minimumZoom)}
           aria-label="Timeline zoom"
           data-testid="timeline-zoom"
         />
@@ -387,7 +386,7 @@ export function Timeline({ onShowShortcuts, ref }: { onShowShortcuts: () => void
           className="btn btn-quiet btn-icon zoom-step"
           disabled={pxPerSecond >= 240}
           data-testid="zoom-in"
-          onClick={() => setPxPerSecond(pxPerSecond * 1.25, minimumZoom)}
+          onClick={() => setManualZoom(pxPerSecond * 1.25, minimumZoom)}
           aria-label="Zoom timeline in"
           title="Zoom in"
         >
